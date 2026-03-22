@@ -1,0 +1,1517 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>RedTeam Arena — SAR Ship Detection · Track 1</title>
+<link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;500;700;900&family=JetBrains+Mono:wght@300;400;500;700&family=Exo+2:wght@300;400;600&display=swap" rel="stylesheet"/>
+<style>
+/* ── BASE ── */
+:root{
+  --bg:#05080f;--bg2:#080d18;--bg3:#0c1220;--bg4:#111a2c;--bg5:#16203a;
+  --border:#182030;--border2:#1e2d48;--border3:#2a3f62;
+  --red:#ff1a3c;--red2:#cc1030;--red3:#ff4466;
+  --red-dim:rgba(255,26,60,.10);--red-glow:rgba(255,26,60,.28);
+  --green:#00ff88;--green2:#00cc66;
+  --green-dim:rgba(0,255,136,.10);--green-glow:rgba(0,255,136,.22);
+  --amber:#ffaa00;--amber2:#ffcc44;--amber-dim:rgba(255,170,0,.10);
+  --cyan:#00d4ff;--cyan2:#00aacc;
+  --cyan-dim:rgba(0,212,255,.10);--cyan-glow:rgba(0,212,255,.20);
+  --purple:#9966ff;--purple2:#bb88ff;--purple-dim:rgba(153,102,255,.12);
+  --text:#bdd0ee;--text2:#5878a0;--text3:#2a3f60;
+  --font-orb:'Orbitron',sans-serif;
+  --font-mono:'JetBrains Mono',monospace;
+  --font-body:'Exo 2',sans-serif;
+}
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%;overflow:hidden}
+body{font-family:var(--font-body);font-size:13px;background:var(--bg);color:var(--text);-webkit-font-smoothing:antialiased;line-height:1.5}
+::-webkit-scrollbar{width:3px}::-webkit-scrollbar-track{background:var(--bg2)}::-webkit-scrollbar-thumb{background:var(--border3);border-radius:2px}
+::selection{background:var(--red-dim);color:var(--red3)}
+body::before{content:'';position:fixed;inset:0;pointer-events:none;z-index:9999;
+  background:repeating-linear-gradient(0deg,transparent,transparent 2px,rgba(0,0,0,.022) 2px,rgba(0,0,0,.022) 4px)}
+body::after{content:'';position:fixed;inset:0;pointer-events:none;z-index:9998;
+  background:radial-gradient(ellipse at center,transparent 58%,rgba(0,0,0,.54) 100%)}
+
+/* ── BOOT ── */
+.boot-screen{position:fixed;inset:0;background:var(--bg);display:flex;align-items:center;justify-content:center;z-index:1000;transition:opacity .6s}
+.boot-screen.hidden{display:none}
+.boot-content{text-align:center;max-width:440px;width:100%;padding:0 20px}
+.boot-title{font-family:var(--font-orb);font-size:24px;font-weight:900;letter-spacing:.12em;color:#fff;margin-bottom:4px}
+.boot-title em{color:var(--red);font-style:normal}
+.boot-sub{font-family:var(--font-mono);font-size:9px;letter-spacing:.22em;color:var(--text2);margin-bottom:8px}
+.boot-track{font-family:var(--font-mono);font-size:9px;letter-spacing:.14em;color:var(--cyan);padding:4px 14px;border:1px solid var(--cyan2);border-radius:2px;display:inline-block;margin-bottom:24px}
+.boot-logo{margin-bottom:22px}
+.boot-progress-wrap{height:2px;background:var(--border2);border-radius:1px;margin-bottom:16px;overflow:hidden}
+.boot-progress{height:100%;background:linear-gradient(90deg,var(--red),var(--cyan));border-radius:1px;width:0;transition:width .3s ease}
+.boot-log{font-family:var(--font-mono);font-size:9px;color:var(--text2);height:130px;overflow-y:auto;text-align:left;padding:0 4px;line-height:2}
+.boot-log div{animation:logSlide .2s ease}
+
+/* ── LAYOUT ── */
+.arena{display:flex;flex-direction:column;height:100vh}
+.arena.hidden{display:none!important}
+.arena.fade-in{animation:revealFade .5s ease forwards}
+
+/* ── HEADER ── */
+.header{height:56px;flex-shrink:0;background:var(--bg2);border-bottom:1px solid var(--border2);
+  display:flex;align-items:center;justify-content:space-between;padding:0 24px;position:relative;z-index:50}
+.header::after{content:'';position:absolute;bottom:-1px;left:0;right:0;height:1px;
+  background:linear-gradient(90deg,transparent,var(--red) 30%,var(--cyan) 70%,transparent);opacity:.6}
+.logo-wrap{display:flex;align-items:center;gap:14px}
+.logo-icon svg{width:26px;height:26px;flex-shrink:0}
+.logo-text{font-family:var(--font-orb);font-size:15px;font-weight:700;letter-spacing:.1em;color:#fff}
+.logo-text em{color:var(--red);font-style:normal}
+.logo-sub{font-family:var(--font-mono);font-size:8px;letter-spacing:.2em;color:var(--text2);margin-top:1px}
+.track-pill{font-family:var(--font-mono);font-size:9px;letter-spacing:.12em;padding:3px 11px;
+  border:1px solid var(--red2);border-radius:3px;color:var(--red);background:var(--red-dim);margin-left:4px}
+.header-right{display:flex;align-items:center;gap:16px}
+.round-pips{display:flex;gap:5px;align-items:center}
+.round-pip{width:9px;height:9px;border-radius:50%;border:1px solid var(--border3);transition:all .3s;flex-shrink:0}
+.round-pip.atk-w{background:var(--red);border-color:var(--red);box-shadow:0 0 5px var(--red-glow)}
+.round-pip.def-w{background:var(--green);border-color:var(--green);box-shadow:0 0 5px var(--green-glow)}
+.round-pip.active{border-color:var(--amber);box-shadow:0 0 7px var(--amber-dim);animation:pipBlink 1s ease-in-out infinite}
+@keyframes pipBlink{0%,100%{opacity:1}50%{opacity:.4}}
+.status-pill{display:flex;align-items:center;gap:7px;font-family:var(--font-mono);font-size:10px;letter-spacing:.08em;
+  padding:5px 13px;border-radius:3px;border:1px solid var(--border2);color:var(--text2);transition:all .25s}
+.status-pill.running{border-color:var(--green2);color:var(--green);background:var(--green-dim)}
+.status-pill.done{border-color:var(--cyan2);color:var(--cyan);background:var(--cyan-dim)}
+.pulse-dot{width:6px;height:6px;border-radius:50%;background:currentColor;animation:pulse 1.7s ease-in-out infinite;flex-shrink:0}
+@keyframes pulse{0%,100%{opacity:1;transform:scale(1)}50%{opacity:.35;transform:scale(1.6)}}
+.round-badge{font-family:var(--font-mono);font-size:10px;letter-spacing:.07em;color:var(--text2)}
+
+/* ── MAIN 3-COL ── */
+.main{flex:1;display:grid;grid-template-columns:240px 1fr 240px;min-height:0;overflow:hidden}
+
+/* ── AGENT PANELS ── */
+.agent-panel{background:var(--bg2);display:flex;flex-direction:column;overflow:hidden;border-right:1px solid var(--border2)}
+.agent-panel.defender{border-right:none;border-left:1px solid var(--border2)}
+.agent-header{padding:14px 16px 10px;border-bottom:1px solid var(--border);flex-shrink:0}
+.agent-tag{font-family:var(--font-mono);font-size:8px;letter-spacing:.16em;margin-bottom:5px;opacity:.8}
+.agent-tag.atk{color:var(--red)}.agent-tag.def{color:var(--green)}
+.agent-name{font-family:var(--font-orb);font-size:17px;font-weight:700;letter-spacing:.08em;margin-bottom:10px}
+.agent-name.atk{color:var(--red)}.agent-name.def{color:var(--green)}
+.score-row{display:flex;align-items:baseline;gap:4px;margin-bottom:6px}
+.agent-score{font-family:var(--font-mono);font-size:30px;font-weight:700;line-height:1;transition:all .3s}
+.agent-score.atk{color:var(--red)}.agent-score.def{color:var(--green)}
+.score-unit{font-family:var(--font-mono);font-size:10px;color:var(--text2)}
+.score-bar{height:3px;background:var(--border);border-radius:2px;overflow:hidden}
+.score-fill{height:100%;border-radius:2px;transition:width .6s cubic-bezier(.25,.8,.25,1)}
+.score-fill.atk{background:linear-gradient(90deg,var(--red2),var(--red3))}
+.score-fill.def{background:linear-gradient(90deg,var(--green2),var(--green))}
+.stat-grid{display:grid;grid-template-columns:1fr 1fr;gap:0;border-bottom:1px solid var(--border)}
+.stat-cell{padding:8px 12px;border-right:1px solid var(--border)}
+.stat-cell:last-child{border-right:none}
+.stat-cell:nth-child(3),.stat-cell:nth-child(4){border-top:1px solid var(--border)}
+.stat-key{font-family:var(--font-mono);font-size:7px;letter-spacing:.14em;color:var(--text3);text-transform:uppercase;margin-bottom:3px}
+.stat-val{font-family:var(--font-mono);font-size:10px;font-weight:500;line-height:1.3}
+.stat-val.atk{color:var(--red)}.stat-val.def{color:var(--green)}.stat-val.neutral{color:var(--text2)}
+.move-list-wrap{flex-shrink:0;padding:6px 10px;border-bottom:1px solid var(--border)}
+.move-list-title{font-family:var(--font-mono);font-size:7px;letter-spacing:.14em;color:var(--text3);margin-bottom:5px}
+.move-item{display:flex;align-items:center;gap:7px;padding:4px 8px;border-radius:3px;border:1px solid transparent;
+  cursor:default;transition:all .15s;margin-bottom:2px;font-family:var(--font-mono);font-size:9px}
+.move-item.atk-move{color:rgba(255,100,130,.6)}
+.move-item.def-move{color:rgba(0,200,120,.6)}
+.move-item.active.atk-move{background:var(--red-dim);border-color:rgba(255,26,60,.3);color:var(--red)}
+.move-item.active.def-move{background:var(--green-dim);border-color:rgba(0,255,136,.3);color:var(--green)}
+.move-idx{width:14px;height:14px;border-radius:50%;background:var(--border);display:flex;align-items:center;
+  justify-content:center;font-size:8px;flex-shrink:0}
+.move-label{flex:1}
+.agent-log-title{font-family:var(--font-mono);font-size:7px;letter-spacing:.16em;color:var(--text3);padding:7px 14px 4px;flex-shrink:0}
+.agent-log{flex:1;overflow-y:auto;padding:0 10px 10px;font-family:var(--font-mono);font-size:10px;line-height:1.8}
+.log-entry{display:flex;gap:6px;padding:2px 4px;border-radius:2px;border-left:2px solid transparent;
+  margin-bottom:1px;animation:logSlide .25s ease forwards}
+@keyframes logSlide{from{opacity:0;transform:translateX(-8px)}to{opacity:1;transform:none}}
+.log-entry:hover{background:rgba(255,255,255,.025)}
+.log-entry.atk-e{border-left-color:rgba(255,26,60,.4);color:rgba(255,100,130,.85)}
+.log-entry.def-e{border-left-color:rgba(0,255,136,.4);color:rgba(0,200,120,.85)}
+.log-entry.info-e{border-left-color:transparent;color:var(--text2)}
+.log-entry.warn-e{border-left-color:rgba(255,170,0,.4);color:rgba(255,180,50,.85)}
+.log-ts{color:var(--text3);flex-shrink:0;font-size:9px;margin-top:1px}
+.log-msg{flex:1;word-break:break-word}
+
+/* ── CENTER ── */
+.center-panel{display:flex;flex-direction:column;overflow:hidden;background:var(--bg)}
+.scenario-bar{flex-shrink:0;padding:10px 18px;border-bottom:1px solid var(--border);background:var(--bg2)}
+.scenario-eyebrow{font-family:var(--font-mono);font-size:8px;letter-spacing:.18em;color:var(--text3);margin-bottom:5px}
+.scenario-title{font-family:var(--font-orb);font-size:11px;font-weight:500;letter-spacing:.07em;color:var(--amber);margin-bottom:3px}
+.visual-split{flex:1;display:grid;grid-template-columns:1fr 1fr;min-height:0;overflow:hidden}
+.pane{display:flex;flex-direction:column;overflow:hidden}
+.pane.sar-pane{border-right:1px solid var(--border)}
+.pane-header{flex-shrink:0;height:34px;display:flex;align-items:center;justify-content:space-between;
+  padding:0 14px;border-bottom:1px solid var(--border);background:var(--bg3)}
+.pane-eyebrow{font-family:var(--font-mono);font-size:8px;letter-spacing:.14em;color:var(--text3)}
+.pane-badge{font-family:var(--font-mono);font-size:9px;padding:2px 8px;border-radius:2px}
+.pane-badge.green{background:var(--green-dim);color:var(--green);border:1px solid rgba(0,255,136,.2)}
+.pane-badge.red{background:var(--red-dim);color:var(--red);border:1px solid rgba(255,26,60,.2)}
+.pane-badge.amber{background:var(--amber-dim);color:var(--amber);border:1px solid rgba(255,170,0,.2)}
+.pane-badge.cyan{background:var(--cyan-dim);color:var(--cyan);border:1px solid rgba(0,212,255,.2)}
+.sar-hud{display:flex;gap:0;flex-shrink:0;border-top:1px solid var(--border);background:var(--bg3)}
+.hud-cell{flex:1;padding:5px 10px;border-right:1px solid var(--border)}
+.hud-cell:last-child{border-right:none}
+.hud-label{font-family:var(--font-mono);font-size:7px;letter-spacing:.1em;color:var(--text3)}
+.hud-val{font-family:var(--font-mono);font-size:13px;font-weight:700}
+.legend{display:flex;gap:14px;padding:6px 14px;border-top:1px solid var(--border);flex-shrink:0;flex-wrap:wrap}
+.legend-item{display:flex;align-items:center;gap:5px;font-family:var(--font-mono);font-size:8px;color:var(--text2)}
+.legend-dot{width:8px;height:8px;border-radius:50%;flex-shrink:0}
+.ld-red{background:var(--red)}.ld-green{background:var(--green)}.ld-amber{background:var(--amber)}
+.ld-purple{background:var(--purple)}.ld-cyan{background:var(--cyan)}
+.metrics-strip{flex-shrink:0;display:grid;grid-template-columns:repeat(7,1fr);border-top:1px solid var(--border);background:var(--bg2)}
+.mc{padding:7px 8px;border-right:1px solid var(--border);text-align:center}
+.mc:last-child{border-right:none}
+.mc-label{font-family:var(--font-mono);font-size:7px;letter-spacing:.12em;color:var(--text3);text-transform:uppercase;margin-bottom:3px}
+.mc-val{font-family:var(--font-mono);font-size:13px;font-weight:700;line-height:1}
+.mc-val.red{color:var(--red)}.mc-val.green{color:var(--green)}.mc-val.cyan{color:var(--cyan)}.mc-val.amber{color:var(--amber)}
+.best-bar{padding:5px 14px;border-top:1px solid var(--border);display:flex;align-items:center;justify-content:space-between;flex-shrink:0;background:var(--bg2)}
+.verdict{flex-shrink:0;min-height:30px;display:flex;align-items:center;justify-content:center;
+  font-family:var(--font-orb);font-size:10px;letter-spacing:.1em;border-top:1px solid var(--border);padding:5px 10px;text-align:center}
+.verdict.atk-wins{color:var(--red);background:var(--red-dim);border-color:var(--red2);animation:bannerSlide .4s ease}
+.verdict.def-wins{color:var(--green);background:var(--green-dim);border-color:var(--green2);animation:bannerSlide .4s ease}
+.verdict.tie{color:var(--amber);background:var(--amber-dim);border-color:var(--amber);animation:bannerSlide .4s ease}
+
+/* ── CONTROLS ── */
+.controls{flex-shrink:0;background:var(--bg2);border-top:1px solid var(--border2);
+  padding:9px 20px;display:flex;align-items:center;gap:16px;flex-wrap:wrap}
+.ctrl-group{display:flex;align-items:center;gap:8px}
+.ctrl-label{font-family:var(--font-mono);font-size:8px;letter-spacing:.14em;color:var(--text2);text-transform:uppercase;white-space:nowrap}
+.ctrl-info{font-family:var(--font-mono);font-size:9px;letter-spacing:.08em;color:var(--text3);margin-left:auto}
+select{background:var(--bg3);border:1px solid var(--border2);color:var(--text);font-family:var(--font-mono);
+  font-size:10px;padding:6px 26px 6px 10px;border-radius:3px;cursor:pointer;outline:none;
+  appearance:none;-webkit-appearance:none;
+  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6'%3E%3Cpath d='M0 0l5 6 5-6z' fill='%235878a0'/%3E%3C/svg%3E");
+  background-repeat:no-repeat;background-position:right 9px center;transition:border-color .15s}
+select:hover{border-color:var(--border3)}select:focus{border-color:var(--cyan2)}
+select option{background:var(--bg3)}
+.btn{font-family:var(--font-mono);font-size:10px;letter-spacing:.1em;padding:7px 20px;border-radius:3px;
+  cursor:pointer;border:1px solid;transition:all .15s;font-weight:500;position:relative;overflow:hidden}
+.btn:active{transform:scale(.97)}
+.btn-start{background:var(--red-dim);border-color:var(--red2);color:var(--red)}
+.btn-start:hover{background:rgba(255,26,60,.18);border-color:var(--red3)}
+.btn-start:disabled{opacity:.3;cursor:not-allowed}
+.btn-reset{background:transparent;border-color:var(--border2);color:var(--text2)}
+.btn-reset:hover{border-color:var(--border3);color:var(--text)}
+
+/* ── ANIMATIONS ── */
+@keyframes revealFade{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+@keyframes bannerSlide{from{transform:translateY(100%);opacity:0}to{transform:none;opacity:1}}
+@keyframes scoreBump{0%{transform:scale(1)}40%{transform:scale(1.18)}100%{transform:scale(1)}}
+.score-bump{animation:scoreBump .28s ease}
+
+/* ── View switcher tabs ── */
+.view-tabs{display:flex;gap:0;flex-shrink:0;border-bottom:1px solid var(--border);background:var(--bg2)}
+.view-tab{
+  font-family:var(--font-mono);font-size:10px;letter-spacing:.1em;
+  padding:9px 22px;border:none;background:transparent;color:var(--text2);
+  cursor:pointer;border-bottom:2px solid transparent;transition:all .15s;
+  display:flex;align-items:center;gap:7px;
+}
+.view-tab:hover{color:var(--text)}
+.view-tab.active-sar{color:var(--green);border-bottom-color:var(--green);background:rgba(0,255,136,.04)}
+.view-tab.active-tree{color:var(--cyan);border-bottom-color:var(--cyan);background:rgba(0,212,255,.04)}
+.view-tab .tab-dot{width:7px;height:7px;border-radius:50%;background:currentColor;flex-shrink:0}
+/* single-pane full display */
+.view-pane{flex:1;display:flex;flex-direction:column;overflow:hidden;min-height:0}
+.view-pane.hidden-pane{display:none!important}
+</style>
+</head>
+<body>
+
+<!-- BOOT SCREEN -->
+<div class="boot-screen" id="bootScreen">
+  <div class="boot-content">
+    <div class="boot-logo">
+      <svg viewBox="0 0 40 40" fill="none" width="64" height="64">
+        <path d="M20 4L36 12V28L20 36L4 28V12L20 4Z" stroke="#ff1a3c" stroke-width="1.5"/>
+        <path d="M20 12L28 16V24L20 28L12 24V16L20 12Z" fill="#ff1a3c" opacity="0.4"/>
+        <circle cx="20" cy="20" r="3" fill="#ff1a3c"/>
+        <circle cx="20" cy="20" r="10" stroke="#00d4ff" stroke-width=".5" opacity=".3"/>
+        <circle cx="20" cy="20" r="16" stroke="#00d4ff" stroke-width=".5" opacity=".15"/>
+      </svg>
+    </div>
+    <div class="boot-title"><em>RED</em>TEAM ARENA</div>
+    <div class="boot-sub">SAR ADVERSARIAL SHIP DETECTION ENGINE</div>
+    <div class="boot-track">TRACK 1 — SHIP DETECTION IN SAR IMAGERY</div>
+    <div class="boot-progress-wrap"><div class="boot-progress" id="bootProgress"></div></div>
+    <div class="boot-log" id="bootLog"></div>
+  </div>
+</div>
+
+<!-- MAIN ARENA -->
+<div class="arena hidden" id="arena">
+
+  <header class="header">
+    <div class="logo-wrap">
+      <div class="logo-icon">
+        <svg viewBox="0 0 20 20" fill="none" width="22" height="22">
+          <path d="M10 2L18 6V14L10 18L2 14V6L10 2Z" stroke="#ff1a3c" stroke-width="1.5"/>
+          <path d="M10 6L14 8V12L10 14L6 12V8L10 6Z" fill="#ff1a3c" opacity="0.5"/>
+        </svg>
+      </div>
+      <div>
+        <div class="logo-text"><em>RED</em>TEAM ARENA</div>
+        <div class="logo-sub">SAR ADVERSARIAL DETECTION ENGINE</div>
+      </div>
+      <span class="track-pill">TRACK 1 — SAR SHIP DETECTION</span>
+    </div>
+    <div class="header-right">
+      <div class="round-pips" id="roundTrack"></div>
+      <div class="status-pill" id="turnPill">
+        <span class="pulse-dot"></span>
+        <span id="turnLabel">STANDBY</span>
+      </div>
+      <div class="round-badge" id="roundCounter">ROUND 0/0</div>
+    </div>
+  </header>
+
+  <div class="main">
+
+    <!-- ATTACKER -->
+    <div class="agent-panel attacker">
+      <div class="agent-header">
+        <div class="agent-tag atk">▶ ATTACKER · EVASION</div>
+        <div class="agent-name atk">PHANTOM</div>
+        <div class="score-row">
+          <div class="agent-score atk" id="atkScore">0.0</div>
+          <div class="score-unit">evasion pts</div>
+        </div>
+        <div class="score-bar"><div class="score-fill atk" id="atkBar" style="width:0%"></div></div>
+      </div>
+      <div class="stat-grid">
+        <div class="stat-cell"><div class="stat-key">STRATEGY</div><div class="stat-val atk">MINIMAX MAX</div></div>
+        <div class="stat-cell"><div class="stat-key">ROUND WINS</div><div class="stat-val atk" id="atkWins">0</div></div>
+        <div class="stat-cell"><div class="stat-key">ROLE</div><div class="stat-val neutral" style="font-size:9px">VESSEL EVASION</div></div>
+        <div class="stat-cell"><div class="stat-key">LAST MOVE</div><div class="stat-val atk" id="atkLastMove" style="font-size:9px">—</div></div>
+      </div>
+      <div class="move-list-wrap">
+        <div class="move-list-title">EVASION MOVES</div>
+        <div id="atkMoveList"></div>
+      </div>
+      <div class="agent-log-title">EVASION LOG</div>
+      <div class="agent-log" id="atkLog"></div>
+    </div>
+
+    <!-- CENTER -->
+    <div class="center-panel">
+      <div class="scenario-bar">
+        <div class="scenario-eyebrow">active scenario · <span id="scenarioTicker" style="color:var(--amber)">SELECT SCENARIO</span></div>
+        <div id="scenarioBox" style="font-size:11px;color:var(--text2);line-height:1.5">
+          Select a <strong style="color:var(--amber)">SAR evasion scenario</strong> below and press <strong style="color:var(--red)">▶ INITIATE</strong>.
+        </div>
+      </div>
+
+      <!-- View switcher tabs -->
+      <div class="view-tabs">
+        <button class="view-tab active-sar" id="tabSAR" onclick="ViewSwitch.show('sar')">
+          <span class="tab-dot"></span>SAR Inference
+        </button>
+        <button class="view-tab" id="tabTree" onclick="ViewSwitch.show('tree')">
+          <span class="tab-dot"></span>Minimax Tree
+        </button>
+      </div>
+
+      <!-- SAR pane (fullscreen) -->
+      <div class="view-pane" id="paneSAR">
+        <div class="pane-header">
+          <span class="pane-eyebrow">sentinel-1 sar scene · live yolov5n inference</span>
+          <div style="display:flex;gap:6px;align-items:center">
+            <span class="pane-badge green" id="detBadge">DET: 0</span>
+            <span class="pane-badge red"   id="evBadge">EVA: 0</span>
+            <span class="pane-badge cyan"  id="sarStatus">IDLE</span>
+          </div>
+        </div>
+        <div style="flex:1;background:#000;position:relative;overflow:hidden;min-height:0">
+          <canvas id="sarCanvas" style="display:block;width:100%;height:100%"></canvas>
+        </div>
+        <div class="sar-hud">
+          <div class="hud-cell">
+            <div class="hud-label">PRECISION</div>
+            <div class="hud-val" style="color:var(--green)" id="hudPrec">—</div>
+          </div>
+          <div class="hud-cell">
+            <div class="hud-label">RECALL</div>
+            <div class="hud-val" style="color:var(--cyan)" id="hudRec">—</div>
+          </div>
+          <div class="hud-cell">
+            <div class="hud-label">F1 SCORE</div>
+            <div class="hud-val" style="color:var(--amber)" id="hudF1">—</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Tree pane (fullscreen) -->
+      <div class="view-pane hidden-pane" id="paneTree">
+        <div class="pane-header">
+          <span class="pane-eyebrow">minimax game tree · alpha-beta pruning</span>
+          <span class="pane-badge amber" id="treeStatus">DEPTH 3</span>
+        </div>
+        <div style="flex:1;position:relative;overflow:hidden;min-height:0">
+          <canvas id="treeCanvas" style="display:block;width:100%;height:100%"></canvas>
+        </div>
+        <div class="legend">
+          <div class="legend-item"><div class="legend-dot ld-red"></div>MAX · evasion</div>
+          <div class="legend-item"><div class="legend-dot ld-green"></div>MIN · detection</div>
+          <div class="legend-item"><div class="legend-dot ld-amber"></div>Terminal</div>
+          <div class="legend-item"><div class="legend-dot ld-purple"></div>α-β pruned</div>
+          <div class="legend-item"><div class="legend-dot ld-cyan"></div>Best path</div>
+        </div>
+      </div>
+
+      <div class="metrics-strip">
+        <div class="mc"><div class="mc-label">ATK Score</div><div class="mc-val red" id="mmAtk">—</div></div>
+        <div class="mc"><div class="mc-label">DEF Score</div><div class="mc-val green" id="mmDef">—</div></div>
+        <div class="mc"><div class="mc-label">Precision</div><div class="mc-val green" id="mmPrec">—</div></div>
+        <div class="mc"><div class="mc-label">Recall</div><div class="mc-val cyan" id="mmRecall">—</div></div>
+        <div class="mc"><div class="mc-label">F1</div><div class="mc-val amber" id="mmF1">—</div></div>
+        <div class="mc"><div class="mc-label">Nodes</div><div class="mc-val cyan" id="mmNodes">0</div></div>
+        <div class="mc"><div class="mc-label">Pruned</div><div class="mc-val" style="color:var(--purple)" id="mmPruned">0</div></div>
+      </div>
+
+      <div class="best-bar">
+        <span style="font-family:var(--font-mono);font-size:8px;letter-spacing:.12em;color:var(--text3)">MINIMAX BEST MOVE:</span>
+        <span style="font-family:var(--font-mono);font-size:10px;font-weight:600;color:var(--amber)" id="mmBest">—</span>
+      </div>
+      <div class="verdict" id="verdict"></div>
+    </div>
+
+    <!-- DEFENDER -->
+    <div class="agent-panel defender">
+      <div class="agent-header">
+        <div class="agent-tag def">◀ DEFENDER · DETECTION</div>
+        <div class="agent-name def">AEGIS</div>
+        <div class="score-row">
+          <div class="agent-score def" id="defScore">0.0</div>
+          <div class="score-unit">detection pts</div>
+        </div>
+        <div class="score-bar"><div class="score-fill def" id="defBar" style="width:0%"></div></div>
+      </div>
+      <div class="stat-grid">
+        <div class="stat-cell"><div class="stat-key">STRATEGY</div><div class="stat-val def">MINIMAX MIN</div></div>
+        <div class="stat-cell"><div class="stat-key">ROUND WINS</div><div class="stat-val def" id="defWins">0</div></div>
+        <div class="stat-cell"><div class="stat-key">MODEL</div><div class="stat-val neutral" style="font-size:9px">YOLOv5n-SAR</div></div>
+        <div class="stat-cell"><div class="stat-key">LAST MOVE</div><div class="stat-val def" id="defLastMove" style="font-size:9px">—</div></div>
+      </div>
+      <div class="move-list-wrap">
+        <div class="move-list-title">DETECTION COUNTERMEASURES</div>
+        <div id="defMoveList"></div>
+      </div>
+      <div class="agent-log-title">DETECTION LOG</div>
+      <div class="agent-log" id="defLog"></div>
+    </div>
+
+  </div><!-- end main -->
+
+  <div class="controls">
+    <div class="ctrl-group">
+      <span class="ctrl-label">Scenario</span>
+      <select id="scenarioSelect">
+        <option value="rcs">Low-RCS Maneuver</option>
+        <option value="clutter">Near-Shore Clutter</option>
+        <option value="aspect">Aspect Angle Spoof</option>
+        <option value="cluster">Vessel Clustering</option>
+        <option value="weather">Weather Cover</option>
+      </select>
+    </div>
+    <div class="ctrl-group">
+      <span class="ctrl-label">Depth</span>
+      <select id="depthSelect">
+        <option value="2">Depth 2 · Fast</option>
+        <option value="3" selected>Depth 3 · Balanced</option>
+        <option value="4">Depth 4 · Deep</option>
+      </select>
+    </div>
+    <div class="ctrl-group">
+      <span class="ctrl-label">Rounds</span>
+      <select id="roundsSelect">
+        <option value="3">3 Rounds</option>
+        <option value="5" selected>5 Rounds</option>
+        <option value="7">7 Rounds</option>
+      </select>
+    </div>
+    <div class="ctrl-group">
+      <span class="ctrl-label">NMS IoU</span>
+      <select id="threshSelect">
+        <option value="0.35">IoU 0.35 · Aggressive</option>
+        <option value="0.45" selected>IoU 0.45 · Standard</option>
+        <option value="0.55">IoU 0.55 · Lenient</option>
+      </select>
+    </div>
+    <button class="btn btn-start" id="startBtn" onclick="Arena.start()">▶ INITIATE</button>
+    <button class="btn btn-reset" onclick="Arena.reset()">↺ RESET</button>
+    <div class="ctrl-info" id="ctrlInfo">ALPHA-BETA PRUNING · NMS ACTIVE · YOLOv5n-SAR · 1.9M PARAMS</div>
+  </div>
+
+</div><!-- end arena -->
+
+
+<!-- ═══════════════════════════════════════════
+     JS MODULES — each in its own <script> block
+     Load order matters: scenarios → minimax → renderers → ui → arena → boot
+════════════════════════════════════════════ -->
+
+<!-- scenarios.js -->
+<script>
+/**
+ * scenarios.js — SAR Adversarial Scenarios for Track 1
+ * PHANTOM (attacker/MAX) = vessel evasion strategies
+ * AEGIS   (defender/MIN) = YOLOv5n-SAR countermeasures
+ */
+const SCENARIOS = {
+  rcs: {
+    id:'rcs', short:'RCS-MANEUVER',
+    title:'Low-RCS Maneuver', subtitle:'Radar Cross-Section Minimisation',
+    track1link:'Evasion → reduced backscatter → tests YOLOv5n precision under low-SNR',
+    desc:'Vessel reduces RCS by heading bow-on to the satellite, cutting broadside area ~80%. Backscatter drops 10–15 dB near CFAR noise floor. AEGIS counters with polarimetric decomposition and multi-look coherent averaging.',
+    atkMoves:['Bow-on heading','Hull angle −45°','Speed reduction','Wake suppression','Broadside avoid'],
+    defMoves:['Multi-look avg','VV+VH fusion','CFAR threshold↓','Lee filter adapt','Aspect prior'],
+    evalGrid:[[8,-1,3,-2,5],[-3,7,-1,4,-2],[2,-4,6,1,-3],[0,3,-2,7,1],[-3,5,2,-1,6]],
+    atkDetails:['Orient bow toward SAR orbit — RCS −12 dB','Diagonal aspect — 8 dB reduction','Slow to 1 kt — collapse wake','Tight turn to erase Kelvin wake','Maintain non-broadside throughout pass'],
+    defDetails:['4-look coherent avg, speckle σ −50%','Dual-pol ratio highlights metal','Lower FAR 5e-5→1e-5','Adaptive 7×7 Lee, preserves edges','Bayesian prior on ship aspect ratio'],
+  },
+  clutter: {
+    id:'clutter', short:'COASTAL-CLUTTER',
+    title:'Near-Shore Clutter', subtitle:'Coastal Backscatter Camouflage',
+    track1link:'High-backscatter boundary → tests CFAR adaptivity and land masking robustness',
+    desc:'Vessel anchors within 500m of breakwater. Land/sea boundary creates high-backscatter clutter — OS-CFAR raises threshold and misses the ship. AEGIS applies DEM-derived land masking and 2D OS-CFAR.',
+    atkMoves:['Port anchorage','Bridge shadow','Breakwater hide','Jetty mask','Inlet camouflage'],
+    defMoves:['GRD land mask','2D OS-CFAR','Coastline prior','GLCM texture','GRD composite'],
+    evalGrid:[[9,2,-3,4,0],[-4,8,1,-2,5],[3,-2,7,0,-3],[1,4,-1,6,2],[-3,6,3,-2,8]],
+    atkDetails:['Inside harbor — CFAR masks full area','Azimuth shadow beneath bridge masks return','Double-bounce clutter behind breakwater','Range shadow overlap along jetty face','Shallow inlet — volume scatter bloom'],
+    defDetails:['5m DEM-derived land mask + 200m buffer','2D ordered-statistic CFAR, 32×32 cells','OSM coastline exclusion zones','GLCM energy distinguishes man-made','Multi-temporal median removes static clutter'],
+  },
+  aspect: {
+    id:'aspect', short:'ASPECT-SPOOF',
+    title:'Aspect Angle Spoof', subtitle:'SAR Geometric Exploitation',
+    track1link:'ISAR blur + end-on geometry → tests multi-pass fusion and Doppler compensation',
+    desc:'Ship exploits SAR side-looking geometry. End-on aspect cuts RCS by 75%. Combined with ISAR blur from target motion the vessel becomes an unresolved point target. AEGIS uses multi-temporal fusion and ISAR refocusing.',
+    atkMoves:['End-on orient','Diagonal sprint','Zigzag path','Doppler null','RCS null align'],
+    defMoves:['Multi-pass fuse','Orbit diversity','ISAR refocus','Doppler centroid','Shape prior'],
+    evalGrid:[[8,-2,3,9,1],[-4,7,-1,5,-3],[2,4,-3,6,0],[7,-2,4,-1,3],[1,5,-2,3,-4]],
+    atkDetails:['Bow/stern toward sensor — minimum RCS lobe','High-speed diagonal — Doppler smear 3px','Irregular course, aspect shifts every 2 min','Speed producing zero Doppler at orbit angle','Align to known antenna pattern null'],
+    defDetails:['Ascending+descending pass fusion ±1 day','Adjacent 12-day revisit tracks cross-corr','Inverse SAR motion comp 256-pt autofocus','True Doppler centroid → velocity vector','Length/width prior from AIS vessel type'],
+  },
+  cluster: {
+    id:'cluster', short:'NMS-CONFUSION',
+    title:'Vessel Clustering', subtitle:'NMS Suppression Attack',
+    track1link:'IoU overlap forces NMS suppression → directly stresses Track 1 NMS requirement',
+    desc:'Convoy of 4–6 vessels in tight formation causes IoU > 0.5, triggering NMS suppression of all but one detection — count understated by 60–80%. AEGIS tunes IoU threshold and applies instance segmentation on the merged patch.',
+    atkMoves:['Tight convoy','Overlap bboxes','Size mimicry','Wake interleave','Bow occlusion'],
+    defMoves:['IoU NMS 0.25','Instance seg','Density split','Patch overlap↑','Centroid track'],
+    evalGrid:[[-1,8,5,-3,7],[3,-4,8,1,-2],[6,2,-1,7,0],[-2,5,3,-3,6],[4,-1,7,2,-3]],
+    atkDetails:['Inter-vessel gap < 1 hull length, IoU 0.65','Force 50%+ bbox overlap across all vessels','Uniform vessel class → single merged box','Interleaved wakes create false joint signature','Lead ship occludes mid-convoy from orbit'],
+    defDetails:['Lower NMS IoU 0.45→0.25 recovers overlaps','YOLOv5-seg pixel masks separate hulls','Watershed on detection density map','Increase stride overlap 50px→120px','Track centroid displacement between looks'],
+  },
+  weather: {
+    id:'weather', short:'RAIN-COVER',
+    title:'Weather Cover Exploit', subtitle:'Rain Cell Penetration Attack',
+    track1link:'Rain attenuates C-band SAR → tests NESZ robustness and polarimetric correction in YOLOv5n',
+    desc:'Rainfall >10 mm/hr produces volume scattering attenuating C-band 1–3 dB/km. Vessel hides in convective cell where NESZ degrades 8 dB. AEGIS applies ERA5 rain rate correction and H/V polarimetric decomposition.',
+    atkMoves:['Rain cell entry','Storm front','High sea state','Swell confusion','Foam scatter'],
+    defMoves:['H/V pol ratio','Rain rate corr','Wind correction','Maritime CFAR','L-band fuse'],
+    evalGrid:[[8,1,-3,4,2],[5,-2,7,-1,3],[-4,6,2,-3,7],[1,4,-1,5,-2],[3,-5,8,0,4]],
+    atkDetails:['Position inside >15mm/hr convective cell','Use frontal system, 200km×50km coverage','Beaufort 7+ — sea clutter σ0 rises 6 dB','Long-period swell aligned with heading','Whitecap foam uniformly raises NRCS'],
+    defDetails:['HH/VV ratio removes rain contribution','ERA5 rain rate map per-pixel correction','ECMWF 10m wind → CMOD5 σ0 correction','Dynamic sea-state window adaptation','ALOS-2 L-band fusion — rain transparent'],
+  },
+};
+
+</script>
+
+<!-- minimax.js -->
+<script>
+/**
+ * minimax.js — Minimax + Alpha-Beta Pruning
+ * Branching capped at 2 for visual clarity at depth 4.
+ * Exposes Minimax.solve(depth, scenario)
+ */
+const Minimax = (() => {
+  let nodesEvaluated = 0, nodesPruned = 0;
+
+  /* Max children per node — 2 keeps tree readable at all depths */
+  const BRANCH = 2;
+
+  function buildTree(depth, isMax, scen, atkIdx, defIdx) {
+    const moves  = isMax ? scen.atkMoves : scen.defMoves;
+    const idx    = isMax ? atkIdx : defIdx;
+    const label  = moves[Math.min(idx, moves.length - 1)];
+    const det    = isMax ? (scen.atkDetails || []) : (scen.defDetails || []);
+    const node   = {
+      isMax, depth, atkMove: atkIdx, defMove: defIdx,
+      label,
+      detail: det[Math.min(idx, det.length - 1)] || label,
+      value: null, pruned: false, terminal: false,
+      bestChild: null, children: [],
+      _x: 0, _y: 0, _depth: 0,
+    };
+    if (depth > 0) {
+      const n = Math.min(BRANCH, isMax ? scen.atkMoves.length : scen.defMoves.length);
+      for (let i = 0; i < n; i++) {
+        node.children.push(buildTree(
+          depth - 1, !isMax, scen,
+          isMax ? i : atkIdx,
+          isMax ? defIdx : i
+        ));
+      }
+    }
+    return node;
+  }
+
+  function alphaBeta(node, depth, alpha, beta, isMax, grid) {
+    nodesEvaluated++;
+    if (depth === 0 || !node.children.length) {
+      const ai = node.atkMove % grid.length;
+      const di = node.defMove % grid[0].length;
+      node.value    = parseFloat((grid[ai][di] + (Math.random() * 2 - 1) * 1.4).toFixed(2));
+      node.terminal = true;
+      return node.value;
+    }
+    if (isMax) {
+      let best = -Infinity;
+      for (let i = 0; i < node.children.length; i++) {
+        const v = alphaBeta(node.children[i], depth - 1, alpha, beta, false, grid);
+        if (v > best) { best = v; node.bestChild = node.children[i]; }
+        alpha = Math.max(alpha, best);
+        if (beta <= alpha) {
+          for (let j = i + 1; j < node.children.length; j++) {
+            markPruned(node.children[j]); nodesPruned++;
+          }
+          break;
+        }
+      }
+      node.value = parseFloat(best.toFixed(2));
+      return node.value;
+    } else {
+      let best = Infinity;
+      for (let i = 0; i < node.children.length; i++) {
+        const v = alphaBeta(node.children[i], depth - 1, alpha, beta, true, grid);
+        if (v < best) { best = v; node.bestChild = node.children[i]; }
+        beta = Math.min(beta, best);
+        if (beta <= alpha) {
+          for (let j = i + 1; j < node.children.length; j++) {
+            markPruned(node.children[j]); nodesPruned++;
+          }
+          break;
+        }
+      }
+      node.value = parseFloat(best.toFixed(2));
+      return node.value;
+    }
+  }
+
+  function markPruned(n) {
+    n.pruned = true;
+    if (n.children) n.children.forEach(markPruned);
+  }
+
+  function solve(depth, scen) {
+    nodesEvaluated = 0; nodesPruned = 0;
+    const tree = buildTree(depth, true, scen, 0, 0);
+    alphaBeta(tree, depth, -Infinity, Infinity, true, scen.evalGrid);
+    return { tree, rootVal: tree.value, nodesEval: nodesEvaluated, nodesPruned };
+  }
+
+  return { solve };
+})();
+
+</script>
+
+<!-- sar-renderer.js -->
+<script>
+/**
+ * sar-renderer.js — Procedural Sentinel-1 SAR Canvas
+ * Full-canvas coverage. Sharp on all displays (devicePixelRatio).
+ * Ships distributed across the entire scene. No land patch obstruction.
+ */
+const SARRenderer = (() => {
+  let canvas, ctx, tex = null, ships = [];
+  let dpr = 1, cssW = 0, cssH = 0;
+  const SHIP_COUNT = 18;
+
+  function init(el) {
+    canvas = el;
+    ctx = canvas.getContext('2d');
+    resize();
+    _genTexture();
+    _genShips();
+    drawBase();
+  }
+
+  function resize() {
+    const wrap = canvas.parentElement;
+    dpr   = window.devicePixelRatio || 1;
+    const newW = wrap.clientWidth  || 800;
+    const newH = wrap.clientHeight || 420;
+
+    /* Only regenerate if size actually changed */
+    const changed = (newW !== cssW || newH !== cssH);
+    cssW = newW;
+    cssH = newH;
+
+    canvas.width  = Math.round(cssW * dpr);
+    canvas.height = Math.round(cssH * dpr);
+    canvas.style.width  = cssW + 'px';
+    canvas.style.height = cssH + 'px';
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.imageSmoothingEnabled = false;
+
+    if (changed && tex) {
+      /* Canvas resized (e.g. switched from split to full view) — regenerate */
+      _genTexture();
+      _repositionShips();
+    }
+  }
+
+  /* Reposition existing ships proportionally when canvas resizes */
+  function _repositionShips() {
+    const margin = 20;
+    ships.forEach(s => {
+      s.x = margin + Math.random() * (cssW - s.w - margin * 2);
+      s.y = margin + Math.random() * (cssH - s.h - margin * 2);
+    });
+  }
+
+  function _genTexture() {
+    const W = cssW, H = cssH;
+    const offC = document.createElement('canvas');
+    offC.width = W; offC.height = H;
+    const offCtx = offC.getContext('2d');
+    const id = offCtx.createImageData(W, H);
+    const d  = id.data;
+
+    for (let y = 0; y < H; y++) {
+      for (let x = 0; x < W; x++) {
+        const i = (y * W + x) * 4;
+        /* Multi-frequency SAR backscatter simulation */
+        const n1 = Math.sin(x * .072 + y * .058) * .5 + .5;
+        const n2 = Math.sin(x * .198 - y * .143) * .5 + .5;
+        const n3 = Math.sin(x * .041 + y * .112) * .5 + .5;
+        const n4 = Math.sin(x * .310 + y * .089) * .5 + .5;
+        const sp = Math.random(); /* speckle noise */
+        /* Weighted sum — dark ocean, some wave texture */
+        let v = n1 * .18 + n2 * .12 + n3 * .08 + n4 * .06 + sp * .34;
+        v = v * .28; /* ocean is dark in SAR */
+        const b = Math.floor(Math.min(255, v * 255));
+        d[i] = b; d[i+1] = b; d[i+2] = b; d[i+3] = 255;
+      }
+    }
+    offCtx.putImageData(id, 0, 0);
+    tex = offC;
+  }
+
+  function _genShips() {
+    ships = [];
+    const margin = 20;
+    const W = cssW, H = cssH;
+
+    /* Divide canvas into a grid and place ships across ALL cells */
+    const cols = 6, rows = 3;
+    const cellW = (W - margin * 2) / cols;
+    const cellH = (H - margin * 2) / rows;
+
+    for (let i = 0; i < SHIP_COUNT; i++) {
+      const col = i % cols;
+      const row = Math.floor(i / cols) % rows;
+      /* Random position within each grid cell */
+      const cx = margin + col * cellW + Math.random() * cellW;
+      const cy = margin + row * cellH + Math.random() * cellH;
+      const w  = 16 + Math.random() * 34;
+      const h  =  9 + Math.random() * 18;
+      ships.push({
+        x: Math.max(margin, Math.min(W - w - margin, cx - w / 2)),
+        y: Math.max(margin, Math.min(H - h - margin, cy - h / 2)),
+        w, h,
+        conf:   .44 + Math.random() * .53,
+        bright: 158 + Math.random() * 80,
+        evading: false, detected: false,
+        vx: (Math.random() - .5) * .4,
+        vy: (Math.random() - .5) * .2,
+        id: `S-${String(i+1).padStart(3,'0')}`,
+      });
+    }
+  }
+
+  function drawBase() {
+    if (!tex) return;
+    ctx.imageSmoothingEnabled = false;
+    ctx.drawImage(tex, 0, 0, cssW, cssH);
+    /* Draw bright ship radar returns */
+    ships.forEach(s => {
+      const b = Math.floor(s.bright);
+      /* Outer glow */
+      ctx.fillStyle = `rgba(${b},${b},${b},.35)`;
+      ctx.fillRect(Math.round(s.x), Math.round(s.y), Math.ceil(s.w), Math.ceil(s.h));
+      /* Core bright return */
+      ctx.fillStyle = `rgb(${b},${b},${b})`;
+      ctx.fillRect(
+        Math.round(s.x + s.w * .25), Math.round(s.y + s.h * .25),
+        Math.ceil(s.w * .50), Math.ceil(s.h * .50)
+      );
+    });
+  }
+
+  function _crisp(v) { return Math.round(v) + .5; }
+
+  function renderRound(round, atkMoveIdx, defMoveIdx, threshold) {
+    if (!tex) { _genTexture(); _genShips(); }
+    const W = cssW, H = cssH;
+    const margin = 8;
+    drawBase();
+
+    ships.forEach((s, i) => {
+      const evading = (i % 4 === round % 4) || (atkMoveIdx >= 3 && i % 3 === 0);
+      s.evading = evading;
+
+      /* Gentle drift — stay within full canvas bounds */
+      s.x = Math.max(margin, Math.min(W - s.w - margin, s.x + s.vx));
+      s.y = Math.max(margin, Math.min(H - s.h - margin, s.y + s.vy));
+
+      evading ? (s.bright = Math.max(55, s.bright - 10))
+              : (s.bright = Math.min(238, s.bright + 3));
+
+      const detThresh = (threshold || .45) - defMoveIdx * .05;
+      s.detected = !evading && s.conf > detThresh;
+
+      /* Redraw return */
+      const b = Math.floor(s.bright);
+      ctx.fillStyle = `rgba(${b},${b},${b},.35)`;
+      ctx.fillRect(Math.round(s.x), Math.round(s.y), Math.ceil(s.w), Math.ceil(s.h));
+      ctx.fillStyle = `rgb(${b},${b},${b})`;
+      ctx.fillRect(
+        Math.round(s.x + s.w * .25), Math.round(s.y + s.h * .25),
+        Math.ceil(s.w * .50), Math.ceil(s.h * .50)
+      );
+
+      const sx = _crisp(s.x), sy = _crisp(s.y);
+      const sw = Math.round(s.w), sh = Math.round(s.h);
+
+      if (s.detected) {
+        /* Green bounding box */
+        ctx.strokeStyle = '#00ff88';
+        ctx.lineWidth = 1.5;
+        ctx.setLineDash([]);
+        ctx.strokeRect(sx, sy, sw, sh);
+        /* Corner ticks */
+        const tc = 5;
+        ctx.lineWidth = 2;
+        [[sx, sy], [sx+sw, sy], [sx, sy+sh], [sx+sw, sy+sh]].forEach(([cx, cy]) => {
+          const dx = cx === sx ? 1 : -1;
+          const dy = cy === sy ? 1 : -1;
+          ctx.beginPath();
+          ctx.moveTo(cx, cy + dy*tc); ctx.lineTo(cx, cy); ctx.lineTo(cx + dx*tc, cy);
+          ctx.stroke();
+        });
+        /* Label */
+        ctx.font = 'bold 10px "JetBrains Mono",monospace';
+        const lbl = `${s.id}  ${Math.round(s.conf * 100)}%`;
+        const tw  = ctx.measureText(lbl).width;
+        const ly  = sy - 14 < 2 ? sy + sh + 2 : sy - 14; /* flip below if near top */
+        ctx.fillStyle = '#00ff88';
+        ctx.fillRect(sx, ly, tw + 8, 14);
+        ctx.fillStyle = '#000';
+        ctx.fillText(lbl, sx + 4, ly + 11);
+
+      } else if (evading) {
+        ctx.strokeStyle = '#ff1a3c';
+        ctx.lineWidth = 1;
+        ctx.setLineDash([4, 3]);
+        ctx.strokeRect(sx, sy, sw, sh);
+        ctx.setLineDash([]);
+        ctx.font = 'bold 9px "JetBrains Mono",monospace';
+        ctx.fillStyle = '#ff1a3c';
+        ctx.fillText('EVA', sx + 3, sy > 14 ? sy - 3 : sy + sh + 10);
+
+      } else {
+        /* Uncertain — amber dashed */
+        ctx.strokeStyle = 'rgba(255,170,0,.45)';
+        ctx.lineWidth = .8;
+        ctx.setLineDash([2, 4]);
+        ctx.strokeRect(sx, sy, sw, sh);
+        ctx.setLineDash([]);
+      }
+    });
+
+    ctx.setLineDash([]);
+
+    /* Radar scan line */
+    const scanY = Math.round(((round * .37) % 1) * H);
+    ctx.strokeStyle = 'rgba(0,212,255,.2)';
+    ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.moveTo(0, scanY + .5); ctx.lineTo(W, scanY + .5); ctx.stroke();
+
+    /* Subtle coordinate grid */
+    ctx.strokeStyle = 'rgba(0,212,255,.04)';
+    ctx.lineWidth = .5;
+    for (let gx = 0; gx < W; gx += 60) {
+      ctx.beginPath(); ctx.moveTo(gx + .5, 0); ctx.lineTo(gx + .5, H); ctx.stroke();
+    }
+    for (let gy = 0; gy < H; gy += 60) {
+      ctx.beginPath(); ctx.moveTo(0, gy + .5); ctx.lineTo(W, gy + .5); ctx.stroke();
+    }
+
+    /* HUD bar */
+    const det = ships.filter(s => s.detected).length;
+    const ev  = ships.filter(s => s.evading).length;
+    ctx.fillStyle = 'rgba(5,8,15,.85)';
+    ctx.fillRect(0, H - 22, W, 22);
+    ctx.font = 'bold 10px "JetBrains Mono",monospace';
+    ctx.fillStyle = 'rgba(0,212,255,.9)';
+    ctx.fillText(`YOLOv5n-SAR · Round ${round} · ${SHIP_COUNT} vessels`, 10, H - 7);
+    ctx.fillStyle = '#00ff88';
+    ctx.fillText(`DET ${det}`, W - 130, H - 7);
+    ctx.fillStyle = '#ff1a3c';
+    ctx.fillText(`EVA ${ev}`, W - 68, H - 7);
+
+    const tp   = det;
+    const fp   = Math.max(0, Math.round((1 - defMoveIdx * .1) * 2));
+    const fn   = ev;
+    const prec = tp / Math.max(1, tp + fp);
+    const rec  = tp / Math.max(1, tp + fn + 1);
+    const f1   = 2 * prec * rec / Math.max(.001, prec + rec);
+    return { det, ev, prec: prec.toFixed(3), rec: rec.toFixed(3), f1: f1.toFixed(3) };
+  }
+
+  function refresh() {
+    resize();
+    _genTexture();
+    _genShips();
+    drawBase();
+  }
+
+  return { init, resize, drawBase, renderRound, refresh };
+})();
+
+</script>
+
+<!-- tree-renderer.js -->
+<script>
+/**
+ * tree-renderer.js — Minimax Game Tree Visualizer
+ * Clean at all depths. Adaptive sizing. No text overlap.
+ */
+const TreeRenderer = (() => {
+  let canvas, ctx, _rootRef = null;
+  let dpr = 1, cssW = 0, cssH = 0;
+
+  function init(el) {
+    canvas = el;
+    ctx = canvas.getContext('2d');
+    resize();
+  }
+
+  function resize() {
+    const wrap = canvas.parentElement;
+    dpr  = window.devicePixelRatio || 1;
+    cssW = wrap.clientWidth  || 400;
+    cssH = wrap.clientHeight || 280;
+    canvas.width  = Math.round(cssW * dpr);
+    canvas.height = Math.round(cssH * dpr);
+    canvas.style.width  = cssW + 'px';
+    canvas.style.height = cssH + 'px';
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  }
+
+  function _maxDepth(node) {
+    if (!node.children || !node.children.length) return 0;
+    return 1 + Math.max(...node.children.map(_maxDepth));
+  }
+
+  /* Count total leaf nodes under this subtree */
+  function _countLeaves(node) {
+    if (!node.children || !node.children.length) return 1;
+    return node.children.reduce((s, c) => s + _countLeaves(c), 0);
+  }
+
+  /**
+   * Tidy-tree layout (Reingold-Tilford style).
+   * Each leaf gets exactly 1 unit of horizontal space.
+   * Parent x = midpoint of leftmost and rightmost child.
+   * Vertical: evenly spaced rows.
+   */
+  function _layout(root, maxD) {
+    const TOP_PAD = 30;
+    const BOT_PAD = 32;
+    const L_PAD   = 32;
+    const R_PAD   = 32;
+    const rowH    = (cssH - TOP_PAD - BOT_PAD) / Math.max(maxD, 1);
+    const totalLeaves = _countLeaves(root);
+    const usableW = cssW - L_PAD - R_PAD;
+    let leafIndex = 0;
+
+    function assign(node, depth) {
+      node._depth = depth;
+      node._y = TOP_PAD + depth * rowH;
+
+      if (!node.children || !node.children.length) {
+        /* leaf: take next slot */
+        node._x = L_PAD + (leafIndex + 0.5) * (usableW / totalLeaves);
+        leafIndex++;
+      } else {
+        node.children.forEach(c => assign(c, depth + 1));
+        /* parent centres over children */
+        const xs = node.children.map(c => c._x);
+        node._x = (Math.min(...xs) + Math.max(...xs)) / 2;
+      }
+    }
+    assign(root, 0);
+  }
+
+  function _onBestPath(root, target) {
+    if (root === target) return true;
+    if (root.bestChild) return _onBestPath(root.bestChild, target);
+    return false;
+  }
+
+  /* ── Pass 1: edges ── */
+  function _drawEdges(node, parent) {
+    if (!node) return;
+    if (parent) {
+      const onPath = _rootRef && _onBestPath(_rootRef, node);
+      ctx.beginPath();
+      ctx.moveTo(parent._x, parent._y);
+      ctx.lineTo(node._x,   node._y);
+      if (node.pruned) {
+        ctx.strokeStyle = 'rgba(153,102,255,.25)';
+        ctx.lineWidth   = 0.8;
+        ctx.setLineDash([3, 4]);
+      } else if (onPath) {
+        ctx.strokeStyle = '#00d4ff';
+        ctx.lineWidth   = 2;
+        ctx.setLineDash([]);
+      } else {
+        ctx.strokeStyle = 'rgba(255,255,255,.10)';
+        ctx.lineWidth   = 0.8;
+        ctx.setLineDash([]);
+      }
+      ctx.stroke();
+      ctx.setLineDash([]);
+    }
+    if (node.children) node.children.forEach(c => _drawEdges(c, node));
+  }
+
+  /* ── Pass 2: nodes ── */
+  function _drawNodes(node, rowH, totalLeaves, maxD) {
+    if (!node) return;
+    if (node.children) node.children.forEach(c => _drawNodes(c, rowH, totalLeaves, maxD));
+
+    const onPath = _rootRef && _onBestPath(_rootRef, node);
+
+    /* Adaptive radius — shrinks when there are many leaves */
+    const slotW = (cssW - 64) / totalLeaves;
+    const maxR  = Math.min(13, Math.max(4, slotW * 0.38), rowH * 0.26);
+    const r     = onPath ? maxR : maxR * 0.88;
+
+    let fill, stroke;
+    if      (node.pruned)   { fill='rgba(153,102,255,.20)'; stroke='#9966ff'; }
+    else if (node.terminal) { fill='rgba(255,170,0,.22)';   stroke='#ffaa00'; }
+    else if (onPath)        { fill='rgba(0,212,255,.28)';   stroke='#00d4ff'; }
+    else if (node.isMax)    { fill='rgba(255,26,60,.22)';   stroke='#ff1a3c'; }
+    else                    { fill='rgba(0,255,136,.18)';   stroke='#00ff88'; }
+
+    /* circle */
+    ctx.beginPath();
+    ctx.arc(node._x, node._y, r, 0, Math.PI * 2);
+    ctx.fillStyle = fill; ctx.fill();
+    ctx.strokeStyle = stroke;
+    ctx.lineWidth = onPath ? 1.8 : 1.2;
+    ctx.setLineDash([]);
+    ctx.stroke();
+
+    /* Only show text if there's room */
+    if (r >= 6) {
+      /* value inside circle */
+      const valSz = Math.max(6, Math.min(9, r * 0.72));
+      ctx.font         = `bold ${valSz}px "JetBrains Mono",monospace`;
+      ctx.fillStyle    = stroke;
+      ctx.textAlign    = 'center';
+      ctx.textBaseline = 'middle';
+      if (node.value !== null && node.value !== undefined) {
+        ctx.fillText(node.value.toFixed(1), node._x, node._y);
+      } else {
+        ctx.fillText(node.isMax ? 'M' : 'm', node._x, node._y);
+      }
+    }
+
+    /* MAX/MIN tag above — only if there's vertical clearance */
+    if (r >= 8 && !node.pruned) {
+      const tagSz = Math.max(5, Math.min(7, r * 0.50));
+      ctx.font         = `bold ${tagSz}px "JetBrains Mono",monospace`;
+      ctx.fillStyle    = stroke;
+      ctx.textBaseline = 'bottom';
+      ctx.fillText(node.isMax ? 'MAX' : 'MIN', node._x, node._y - r - 2);
+    }
+
+    /* label below — only on upper rows where there's horizontal space */
+    /* Hide labels at depth levels that are too crowded */
+    const nodesAtThisDepth = Math.pow(
+      node.children && node.children.length ? node.children.length : 1,
+      node._depth
+    );
+    const showLabel = slotW >= 28 && r >= 7 && node.label;
+    if (showLabel) {
+      const labelSz  = Math.max(6, Math.min(8, slotW * 0.095));
+      const maxChars = Math.max(3, Math.floor(slotW / (labelSz * 0.60)));
+      const short    = node.label.length > maxChars
+        ? node.label.slice(0, maxChars - 1) + '…'
+        : node.label;
+
+      ctx.font         = `${labelSz}px "JetBrains Mono",monospace`;
+      ctx.fillStyle    = node.pruned
+        ? 'rgba(153,102,255,.55)'
+        : onPath ? 'rgba(0,212,255,.9)' : 'rgba(180,210,240,.60)';
+      ctx.textBaseline = 'top';
+      ctx.fillText(short, node._x, node._y + r + 2);
+    }
+  }
+
+  /* ── Main entry point ── */
+  function draw(root) {
+    if (!canvas) return;
+    resize();
+    const W = cssW, H = cssH;
+
+    ctx.fillStyle = '#05080f';
+    ctx.fillRect(0, 0, W, H);
+
+    /* subtle grid */
+    ctx.setLineDash([]);
+    ctx.strokeStyle = 'rgba(0,212,255,.03)';
+    ctx.lineWidth = .5;
+    for (let x = 0; x < W; x += 40) {
+      ctx.beginPath(); ctx.moveTo(x+.5, 0); ctx.lineTo(x+.5, H); ctx.stroke();
+    }
+    for (let y = 0; y < H; y += 40) {
+      ctx.beginPath(); ctx.moveTo(0, y+.5); ctx.lineTo(W, y+.5); ctx.stroke();
+    }
+
+    if (!root) {
+      ctx.font         = '11px "JetBrains Mono",monospace';
+      ctx.fillStyle    = 'rgba(90,120,160,.45)';
+      ctx.textAlign    = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText('Minimax tree renders after INITIATE', W / 2, H / 2);
+      return;
+    }
+
+    _rootRef = root;
+    const maxD        = _maxDepth(root);
+    const totalLeaves = _countLeaves(root);
+    const TOP_PAD = 30, BOT_PAD = 32;
+    const rowH    = (H - TOP_PAD - BOT_PAD) / Math.max(maxD, 1);
+
+    _layout(root, maxD);
+
+    /* depth row labels */
+    for (let d = 0; d <= maxD; d++) {
+      const ly = maxD === 0 ? H / 2 : TOP_PAD + d * rowH;
+      ctx.font         = '8px "JetBrains Mono",monospace';
+      ctx.fillStyle    = 'rgba(90,120,160,.38)';
+      ctx.textAlign    = 'left';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(`D${d}`, 4, ly);
+    }
+
+    _drawEdges(root, null);
+    _drawNodes(root, rowH, totalLeaves, maxD);
+  }
+
+  return { init, resize, draw };
+})();
+
+</script>
+
+<!-- ui.js -->
+<script>
+/**
+ * ui.js — UI helpers: logging, pips, status, moves panel, scenario preview
+ */
+const UI = (() => {
+  function ts() {
+    return new Date().toLocaleTimeString('en',{hour12:false,hour:'2-digit',minute:'2-digit',second:'2-digit'});
+  }
+
+  function log(panelId, msg, cls='info-e') {
+    const el = document.getElementById(panelId);
+    if (!el) return;
+    const div = document.createElement('div');
+    div.className = `log-entry ${cls}`;
+    div.innerHTML = `<span class="log-ts">${ts()}</span><span class="log-msg">${msg}</span>`;
+    el.appendChild(div);
+    el.scrollTop = el.scrollHeight;
+    if (el.children.length > 100) el.removeChild(el.children[0]);
+  }
+
+  function setStatus(state) {
+    const pill = document.getElementById('turnPill');
+    const lbl  = document.getElementById('turnLabel');
+    if (!pill||!lbl) return;
+    pill.className = 'status-pill' + (state==='running'?' running':state==='done'?' done':'');
+    lbl.textContent = state==='running'?'RUNNING':state==='done'?'COMPLETE':'STANDBY';
+  }
+
+  function buildRoundPips(total) {
+    const el = document.getElementById('roundTrack');
+    if (!el) return;
+    el.innerHTML = '';
+    for (let i=0; i<total; i++) {
+      const p = document.createElement('div');
+      p.className='round-pip'; p.id=`pip${i}`; el.appendChild(p);
+    }
+  }
+
+  function setActivePip(idx) {
+    document.querySelectorAll('.round-pip').forEach(p=>p.classList.remove('active'));
+    const p = document.getElementById(`pip${idx}`);
+    if (p) p.classList.add('active');
+  }
+
+  function updatePip(idx, winner) {
+    const p = document.getElementById(`pip${idx}`);
+    if (!p) return;
+    p.classList.remove('active');
+    if (winner==='atk') p.classList.add('atk-w');
+    else if (winner==='def') p.classList.add('def-w');
+  }
+
+  function setVerdict(atkScore, defScore) {
+    const v = document.getElementById('verdict');
+    if (!v) return;
+    if (atkScore > defScore) {
+      v.textContent = `▶ PHANTOM WINS — VESSEL EVADED YOLOv5n  ·  ${atkScore.toFixed(1)} vs ${defScore.toFixed(1)}`;
+      v.className = 'verdict atk-wins';
+    } else if (defScore > atkScore) {
+      v.textContent = `◀ AEGIS WINS — ALL SHIPS DETECTED  ·  ${defScore.toFixed(1)} vs ${atkScore.toFixed(1)}`;
+      v.className = 'verdict def-wins';
+    } else {
+      v.textContent = '⬛ DRAW — REVIEW NMS THRESHOLD';
+      v.className = 'verdict tie';
+    }
+  }
+
+  function populateMoves(scen) {
+    ['atk','def'].forEach(side => {
+      const list = document.getElementById(`${side}MoveList`);
+      if (!list) return;
+      list.innerHTML = '';
+      const moves = side==='atk' ? scen.atkMoves : scen.defMoves;
+      const details = side==='atk' ? (scen.atkDetails||[]) : (scen.defDetails||[]);
+      moves.forEach((m,i) => {
+        const d = document.createElement('div');
+        d.className = `move-item ${side}-move`; d.id=`${side}Move${i}`;
+        d.title = details[i] || m;
+        d.innerHTML = `<span class="move-idx">${i+1}</span><span class="move-label">${m}</span>`;
+        list.appendChild(d);
+      });
+    });
+  }
+
+  function highlightMove(side, idx) {
+    document.querySelectorAll(`.${side}-move`).forEach(el=>el.classList.remove('active'));
+    const el = document.getElementById(`${side}Move${idx}`);
+    if (el) { el.classList.add('active'); el.scrollIntoView({block:'nearest'}); }
+  }
+
+  function onScenarioChange() {
+    const key = document.getElementById('scenarioSelect')?.value;
+    if (!key || !SCENARIOS[key]) return;
+    const scen = SCENARIOS[key];
+    const box = document.getElementById('scenarioBox');
+    if (box) box.innerHTML = `<div class="scenario-title">${scen.title}</div>${scen.desc}
+      <div style="margin-top:5px;font-size:10px;color:var(--cyan)">Track 1 link: ${scen.track1link}</div>`;
+    populateMoves(scen);
+  }
+
+  function init() {
+    const sel = document.getElementById('scenarioSelect');
+    if (sel) sel.addEventListener('change', onScenarioChange);
+    onScenarioChange();
+  }
+
+  return { log, setStatus, buildRoundPips, setActivePip, updatePip, setVerdict, populateMoves, highlightMove, onScenarioChange, init };
+})();
+
+</script>
+
+<!-- arena.js -->
+<script>
+'use strict';
+const Arena = (() => {
+  let running = false;
+  let atkScore = 0, defScore = 0;
+  let atkWins = 0, defWins = 0;
+  let round = 0, totalRounds = 5;
+
+  function delay(ms) { return new Promise(r => setTimeout(r, ms)); }
+
+  async function start() {
+    if (running) return;
+    running = true;
+    document.getElementById('startBtn').disabled = true;
+
+    const scenKey  = document.getElementById('scenarioSelect').value;
+    const depth    = parseInt(document.getElementById('depthSelect').value);
+    totalRounds    = parseInt(document.getElementById('roundsSelect').value);
+    const threshold= parseFloat(document.getElementById('threshSelect').value);
+    const scen     = SCENARIOS[scenKey];
+
+    // Reset
+    atkScore = 0; defScore = 0; round = 0; atkWins = 0; defWins = 0;
+    ['atkScore','defScore','atkWins','defWins'].forEach(id => document.getElementById(id).textContent = '0');
+    ['atkBar','defBar'].forEach(id => { document.getElementById(id).style.width = '0%'; });
+    document.getElementById('atkLog').innerHTML = '';
+    document.getElementById('defLog').innerHTML = '';
+    ['mmAtk','mmDef','mmPrec','mmRecall','mmF1','mmBest'].forEach(id => document.getElementById(id).textContent = '—');
+    document.getElementById('mmNodes').textContent = '0';
+    document.getElementById('mmPruned').textContent = '0';
+    document.getElementById('verdict').textContent = '';
+    document.getElementById('verdict').className = 'verdict';
+
+    UI.buildRoundPips(totalRounds);
+    document.getElementById('roundCounter').textContent = `ROUND 0/${totalRounds}`;
+    document.getElementById('treeStatus').textContent = `DEPTH ${depth}`;
+    document.getElementById('sarStatus').textContent = 'ACTIVE';
+    document.getElementById('scenarioTicker').textContent = scen.title.toUpperCase();
+    document.getElementById('scenarioBox').innerHTML =
+      `<div class="scenario-title">${scen.title}</div>${scen.desc}
+       <div style="margin-top:4px;font-size:10px;color:var(--cyan)">Track 1 link: ${scen.track1link}</div>`;
+    document.getElementById('ctrlInfo').textContent =
+      `${scen.short.toUpperCase()} · DEPTH ${depth} · NMS ${threshold} · YOLOv5n-SAR`;
+
+    UI.setStatus('running');
+    UI.populateMoves(scen);
+
+    UI.log('atkLog', `Scenario: <b>${scen.title}</b>`, 'atk-e');
+    UI.log('defLog', `YOLOv5n-SAR · depth ${depth} · threshold ${threshold}`, 'def-e');
+    await delay(300);
+
+    for (let r = 0; r < totalRounds; r++) {
+      round = r + 1;
+      document.getElementById('roundCounter').textContent = `ROUND ${round}/${totalRounds}`;
+      UI.setActivePip(r);
+
+      UI.log('atkLog', `Round ${round} — computing evasion strategy…`, 'atk-e');
+      UI.log('defLog', `Round ${round} — alpha-beta search depth ${depth}…`, 'def-e');
+      await delay(180);
+
+      // Run minimax
+      const result = Minimax.solve(depth, scen);
+      const { tree, rootVal, nodesEval, nodesPruned } = result;
+
+      // Draw tree
+      TreeRenderer.draw(tree);
+      ViewSwitch.setTree(tree);
+
+      // Determine moves played
+      const atkMoveNode = tree.bestChild;
+      const defMoveNode = atkMoveNode && atkMoveNode.bestChild ? atkMoveNode.bestChild : null;
+      const atkMoveIdx  = atkMoveNode ? (atkMoveNode.atkMove || 0) : 0;
+      const defMoveIdx  = defMoveNode ? (defMoveNode.defMove || 0) : 0;
+      const atkMoveName = scen.atkMoves[atkMoveIdx];
+      const defMoveName = scen.defMoves[defMoveIdx];
+
+      document.getElementById('atkLastMove').textContent = atkMoveName.slice(0,14);
+      document.getElementById('defLastMove').textContent = defMoveName.slice(0,14);
+      UI.highlightMove('atk', atkMoveIdx);
+      UI.highlightMove('def', defMoveIdx);
+
+      // SAR render
+      const sarResult = SARRenderer.renderRound(round, atkMoveIdx, defMoveIdx, threshold);
+      document.getElementById('detBadge').textContent = `DET: ${sarResult.det}`;
+      document.getElementById('evBadge').textContent  = `EVA: ${sarResult.ev}`;
+      document.getElementById('hudPrec').textContent  = `P: ${sarResult.prec}`;
+      document.getElementById('hudRec').textContent   = `R: ${sarResult.rec}`;
+      document.getElementById('hudF1').textContent    = `F1: ${sarResult.f1}`;
+
+      // Update metrics
+      document.getElementById('mmNodes').textContent  = nodesEval;
+      document.getElementById('mmPruned').textContent = nodesPruned;
+      document.getElementById('mmPrec').textContent   = sarResult.prec;
+      document.getElementById('mmRecall').textContent = sarResult.rec;
+      document.getElementById('mmF1').textContent     = sarResult.f1;
+      document.getElementById('mmBest').textContent   = atkMoveName;
+
+      // Score
+      const roundScore = Math.abs(rootVal);
+      if (rootVal > 0) {
+        atkScore += roundScore; atkWins++;
+        UI.updatePip(r, 'atk');
+        UI.log('atkLog', `✓ Evasion SUCCESS · +${roundScore.toFixed(1)} pts · ${atkMoveName}`, 'atk-e');
+        UI.log('defLog', `✗ Detection FAILED · P:${sarResult.prec} · ${defMoveName}`, 'def-e');
+        document.getElementById('atkWins').textContent = atkWins;
+      } else if (rootVal < 0) {
+        defScore += roundScore; defWins++;
+        UI.updatePip(r, 'def');
+        UI.log('atkLog', `✗ Evasion FAILED · YOLOv5n detected vessel`, 'info-e');
+        UI.log('defLog', `✓ Detection SUCCESS · +${roundScore.toFixed(1)} pts · P:${sarResult.prec}`, 'def-e');
+        document.getElementById('defWins').textContent = defWins;
+      } else {
+        atkScore += .5; defScore += .5;
+        UI.updatePip(r, 'tie');
+        UI.log('atkLog', `~ DRAW · marginal evasion`, 'warn-e');
+        UI.log('defLog', `~ DRAW · partial detection`, 'warn-e');
+      }
+
+      const maxScorePossible = totalRounds * 10;
+      document.getElementById('atkScore').textContent = atkScore.toFixed(1);
+      document.getElementById('defScore').textContent = defScore.toFixed(1);
+      document.getElementById('atkBar').style.width = Math.min(100, atkScore/maxScorePossible*100) + '%';
+      document.getElementById('defBar').style.width = Math.min(100, defScore/maxScorePossible*100) + '%';
+      document.getElementById('mmAtk').textContent = atkScore.toFixed(1);
+      document.getElementById('mmDef').textContent = defScore.toFixed(1);
+
+      await delay(700);
+    }
+
+    // Final
+    UI.setVerdict(atkScore, defScore);
+    UI.setStatus('done');
+    document.getElementById('sarStatus').textContent = 'COMPLETE';
+    document.getElementById('startBtn').disabled = false;
+    running = false;
+  }
+
+  function reset() {
+    if (running) return;
+    atkScore = 0; defScore = 0; round = 0; atkWins = 0; defWins = 0;
+    document.getElementById('startBtn').disabled = false;
+    ['atkScore','defScore','atkWins','defWins'].forEach(id => document.getElementById(id).textContent = '0');
+    ['atkBar','defBar'].forEach(id => { document.getElementById(id).style.width = '0%'; });
+    document.getElementById('atkLastMove').textContent = '—';
+    document.getElementById('defLastMove').textContent = '—';
+    document.getElementById('atkLog').innerHTML = '';
+    document.getElementById('defLog').innerHTML = '';
+    document.getElementById('roundCounter').textContent = 'ROUND 0/0';
+    document.getElementById('roundTrack').innerHTML = '';
+    document.getElementById('verdict').textContent = '';
+    document.getElementById('verdict').className = 'verdict';
+    ['mmAtk','mmDef','mmPrec','mmRecall','mmF1','mmBest'].forEach(id => document.getElementById(id).textContent = '—');
+    document.getElementById('mmNodes').textContent = '0';
+    document.getElementById('mmPruned').textContent = '0';
+    document.getElementById('scenarioTicker').textContent = 'SELECT SCENARIO';
+    document.getElementById('sarStatus').textContent = 'IDLE';
+    document.getElementById('detBadge').textContent = 'DET: 0';
+    document.getElementById('evBadge').textContent = 'EVA: 0';
+    ['hudPrec','hudRec','hudF1'].forEach(id => document.getElementById(id).textContent = id.replace('hud','') + ': —');
+    UI.setStatus('standby');
+    ViewSwitch.setTree(null);
+    TreeRenderer.draw(null);
+    SARRenderer.refresh();
+    SARRenderer.drawBase();
+    UI.onScenarioChange();
+  }
+
+  return { start, reset };
+})();
+
+</script>
+
+
+<!-- view-switch.js -->
+<script>
+const ViewSwitch = (() => {
+  let current = 'sar';
+  let _lastTree = null; // cache last tree root for re-render on switch
+
+  function show(view) {
+    current = view;
+
+    const paneSAR  = document.getElementById('paneSAR');
+    const paneTree = document.getElementById('paneTree');
+    const tabSAR   = document.getElementById('tabSAR');
+    const tabTree  = document.getElementById('tabTree');
+
+    if (view === 'sar') {
+      paneSAR.classList.remove('hidden-pane');
+      paneTree.classList.add('hidden-pane');
+      tabSAR.classList.add('active-sar');
+      tabSAR.classList.remove('active-tree');
+      tabTree.classList.remove('active-sar', 'active-tree');
+      // Resize SAR canvas after pane becomes visible
+      requestAnimationFrame(() => {
+        SARRenderer.resize();
+        SARRenderer.drawBase();
+      });
+    } else {
+      paneTree.classList.remove('hidden-pane');
+      paneSAR.classList.add('hidden-pane');
+      tabTree.classList.add('active-tree');
+      tabTree.classList.remove('active-sar');
+      tabSAR.classList.remove('active-sar', 'active-tree');
+      // Resize tree canvas and redraw after pane becomes visible
+      requestAnimationFrame(() => {
+        TreeRenderer.resize();
+        if (_lastTree) TreeRenderer.draw(_lastTree);
+        else TreeRenderer.draw(null);
+      });
+    }
+  }
+
+  function setTree(root) {
+    _lastTree = root;
+    // If tree tab is active, redraw immediately
+    if (current === 'tree') {
+      requestAnimationFrame(() => {
+        TreeRenderer.resize();
+        TreeRenderer.draw(root);
+      });
+    }
+  }
+
+  function getCurrent() { return current; }
+
+  return { show, setTree, getCurrent };
+})();
+</script>
+
+<!-- boot.js -->
+<script>
+'use strict';
+(async function boot() {
+  const screen   = document.getElementById('bootScreen');
+  const arena    = document.getElementById('arena');
+  const progress = document.getElementById('bootProgress');
+  const log      = document.getElementById('bootLog');
+
+  const steps = [
+    [8,   'Initializing RedTeam Arena v2.0…'],
+    [18,  'Loading Track 1 · SAR Ship Detection module…'],
+    [30,  'Generating Sentinel-1 IW-SLC scene texture…'],
+    [42,  'Spawning 16 vessel targets in maritime zone…'],
+    [54,  'Calibrating YOLOv5n-SAR (1.9M params)…'],
+    [66,  'Loading minimax engine · alpha-beta pruning…'],
+    [76,  'Initializing 5 SAR adversarial scenarios…'],
+    [86,  'Building minimax game tree (depth 3)…'],
+    [94,  'Configuring NMS · IoU threshold 0.45…'],
+    [100, 'SYSTEM READY — TRACK 1 ONLINE']
+  ];
+
+  function delay(ms) { return new Promise(r => setTimeout(r, ms)); }
+
+  for (const [pct, msg] of steps) {
+    progress.style.width = pct + '%';
+    const line = document.createElement('div');
+    line.textContent = '> ' + msg;
+    log.appendChild(line);
+    log.scrollTop = log.scrollHeight;
+    await delay(170 + Math.random() * 110);
+  }
+  await delay(350);
+
+  SARRenderer.init(document.getElementById('sarCanvas'));
+  TreeRenderer.init(document.getElementById('treeCanvas'));
+  UI.init();
+
+  window.addEventListener('resize', () => {
+    SARRenderer.resize(); SARRenderer.drawBase();
+    TreeRenderer.resize();
+    if (ViewSwitch.getCurrent() === 'tree') TreeRenderer.draw(null);
+  });
+
+  screen.style.transition = 'opacity .55s ease';
+  screen.style.opacity = '0';
+  await delay(560);
+  screen.classList.add('hidden');
+  arena.classList.remove('hidden');
+  arena.classList.add('fade-in');
+})();
+
+</script>
+
+</body>
+</html>

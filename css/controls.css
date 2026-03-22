@@ -1,0 +1,59 @@
+/* =============================================
+   controls.css — Buttons, selects, inputs
+   ============================================= */
+
+select {
+  background:var(--bg3); border:1px solid var(--border2);
+  color:var(--text); font-family:var(--font-mono); font-size:10px;
+  padding:6px 26px 6px 10px; border-radius:3px; cursor:pointer; outline:none;
+  appearance:none; -webkit-appearance:none;
+  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6'%3E%3Cpath d='M0 0l5 6 5-6z' fill='%235878a0'/%3E%3C/svg%3E");
+  background-repeat:no-repeat; background-position:right 9px center;
+  transition:border-color .15s;
+}
+select:hover  { border-color:var(--border3); }
+select:focus  { border-color:var(--cyan2);   }
+select option { background:var(--bg3);       }
+
+.btn {
+  font-family:var(--font-mono); font-size:10px; letter-spacing:.1em;
+  padding:7px 20px; border-radius:3px; cursor:pointer; border:1px solid;
+  transition:all .15s; font-weight:500; position:relative; overflow:hidden;
+}
+.btn:active { transform:scale(.97); }
+
+.btn-start { background:var(--red-dim); border-color:var(--red2); color:var(--red); }
+.btn-start:hover    { background:rgba(255,26,60,.18); border-color:var(--red3); }
+.btn-start:disabled { opacity:.3; cursor:not-allowed; }
+
+.btn-reset { background:transparent; border-color:var(--border2); color:var(--text2); }
+.btn-reset:hover { border-color:var(--border3); color:var(--text); }
+
+/* ── Boot screen ── */
+.boot-screen {
+  position:fixed; inset:0; background:var(--bg);
+  display:flex; align-items:center; justify-content:center; z-index:1000; transition:opacity .6s;
+}
+.boot-screen.hidden { display:none; }
+.boot-content { text-align:center; max-width:420px; width:100%; }
+.boot-logo  { margin-bottom:20px; }
+.boot-title { font-family:var(--font-orb); font-size:22px; font-weight:900; letter-spacing:.12em; color:#fff; margin-bottom:4px; }
+.boot-title em  { color:var(--red); font-style:normal; }
+.boot-sub   { font-family:var(--font-mono); font-size:9px; letter-spacing:.22em; color:var(--text2); margin-bottom:6px; }
+.boot-track {
+  font-family:var(--font-mono); font-size:9px; letter-spacing:.14em;
+  color:var(--cyan); padding:3px 12px; border:1px solid var(--cyan2);
+  border-radius:2px; display:inline-block; margin-bottom:22px;
+}
+.boot-progress-wrap { height:2px; background:var(--border2); border-radius:1px; margin-bottom:14px; overflow:hidden; }
+.boot-progress { height:100%; background:linear-gradient(90deg,var(--red),var(--cyan)); border-radius:1px; width:0; transition:width .3s ease; }
+.boot-log {
+  font-family:var(--font-mono); font-size:9px; color:var(--text2);
+  height:120px; overflow-y:auto; text-align:left; padding:0 8px; line-height:1.8;
+}
+
+/* ── Round pips ── */
+.round-pip { width:9px; height:9px; border-radius:50%; border:1px solid var(--border3); transition:all .3s; flex-shrink:0; }
+.round-pip.atk-w  { background:var(--red);   border-color:var(--red);   box-shadow:0 0 5px var(--red-glow);   }
+.round-pip.def-w  { background:var(--green); border-color:var(--green); box-shadow:0 0 5px var(--green-glow); }
+.round-pip.active { border-color:var(--amber); box-shadow:0 0 7px var(--amber-dim); animation:pipBlink 1s ease-in-out infinite; }
